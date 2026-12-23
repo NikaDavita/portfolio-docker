@@ -1,0 +1,33 @@
+name: Build and publish
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Build image
+        run: |
+          echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+          docker build -t portfolio .
+
+      - name: Test that the site responds
+        run: |
+          docker run -d --name web -p 8080:80 portfolio
+          sleep 3
+          curl --fail --silent --show-error http://localhost:8080 | grep "Nika"
+
+      - name: Publish to GitHub Container Registry
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker tag portfolio "$IMAGE:latest"
+          docker push "$IMAGE:latest"
